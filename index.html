@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Family Medicine Tracker</title>
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0d9488">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Dawai App">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        medical: {
+                            50: '#f0fdfa', 100: '#ccfbf1',
+                            500: '#14b8a6', 600: '#0d9488',
+                            700: '#0f766e', 800: '#115e59',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { -webkit-tap-highlight-color: transparent; user-select: none; }
+        .lightbox-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+            z-index: 9999; display: flex; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.25s ease;
+            pointer-events: none;
+        }
+        .lightbox-overlay.active { opacity: 1; pointer-events: all; }
+        .lightbox-img {
+            max-width: 95vw; max-height: 90vh;
+            object-fit: contain; border-radius: 12px;
+            transform: scale(0.9); transition: transform 0.25s ease;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+        }
+        .lightbox-overlay.active .lightbox-img { transform: scale(1); }
+        .lightbox-close {
+            position: absolute; top: 16px; right: 16px;
+            background: rgba(255,255,255,0.15); color: white;
+            border: none; border-radius: 50%; width: 40px; height: 40px;
+            font-size: 20px; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(8px);
+        }
+        .lightbox-name {
+            position: absolute; bottom: 20px; left: 0; right: 0;
+            text-align: center; color: rgba(255,255,255,0.7);
+            font-size: 12px; font-weight: 600;
+        }
+        #installBanner {
+            display: none;
+            position: fixed; bottom: 72px; left: 12px; right: 12px;
+            background: linear-gradient(135deg, #0d9488, #0f766e);
+            color: white; border-radius: 16px; padding: 14px 16px;
+            z-index: 999; box-shadow: 0 8px 24px rgba(13,148,136,0.35);
+            align-items: center; justify-content: space-between; gap: 10px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col pb-20">
+
+<!-- Lightbox for fullscreen image preview -->
+<div class="lightbox-overlay" id="lightbox" onclick="closeLightbox()">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <img class="lightbox-img" id="lightboxImg" src="" alt="">
+    <div class="lightbox-name" id="lightboxName"></div>
+</div>
+
+<!-- Install App Banner -->
+<div id="installBanner">
+    <div>
+        <div style="font-size:13px;font-weight:700;">📲 App Install Karein</div>
+        <div style="font-size:11px;opacity:0.85;">Home screen par add karein — bilkul real app jaisi!</div>
+    </div>
+    <button id="installBtn" style="background:white;color:#0d9488;border:none;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;">Install</button>
+    <button onclick="document.getElementById('installBanner').style.display='none'" style="background:transparent;color:white;border:none;font-size:18px;cursor:pointer;padding:4px;">✕</button>
+</div>
+
+<header class="bg-gradient-to-r from-medical-600 to-medical-700 text-white px-4 py-4 shadow-md sticky top-0 z-40">
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold tracking-wide">Family Medicine Tracker</h1>
+            <p class="text-xs text-teal-100 font-medium">Apne pyaaron ki health ka mukammal khayal rakhein</p>
+        </div>
+        <div class="flex items-center space-x-2 bg-teal-800/40 px-3 py-1 rounded-full text-xs font-semibold">
+            <span class="w-2.5 h-2.5 bg-green-400 rounded-full animate-ping"></span>
+            <span>Active</span>
+        </div>
+    </div>
+</header>
+
+<main class="flex-1 max-w-md mx-auto w-full px-4 py-4 overflow-y-auto">
+
+    <section id="tab-today" class="tab-content block space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="font-bold text-lg text-slate-800">Aaj ki Activity (Daily Dashboard)</h3>
+                <span class="text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-md font-bold" id="currentDateLabel"></span>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">Family member ke naam par click karke folder kholein aur dawa dene ke baad tick karein.</p>
+            <div class="space-y-3" id="checklistContainer"></div>
+        </div>
+    </section>
+
+    <section id="tab-add" class="tab-content hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+            <h3 class="font-bold text-lg text-slate-800 mb-1">Naya Record Darj Karein</h3>
+            <p class="text-xs text-slate-500 mb-4">Doctor ka nuskha aur nayi medicines ka record yahan save karein</p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kis ke liye? (Family Member)</label>
+                    <select id="prescMember" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-teal-500"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Doctor ka Name</label>
+                        <input type="text" id="prescDoctor" placeholder="e.g. Dr. Imran" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Date</label>
+                        <input type="date" id="prescDate" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-teal-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Bimari / Wajah (Reason)</label>
+                    <input type="text" id="prescIllness" placeholder="e.g. Bukhar aur Khansi" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-teal-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Attach Pictures / Reports (Optional)</label>
+                    <input type="file" id="prescFiles" multiple accept="image/*,application/pdf"
+                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-teal-500 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer">
+                    <p class="text-[10px] text-slate-400 mt-1">Prescription ki photo ya PDF reports — sab mobile mein save hongi.</p>
+                    <div id="filePreviewArea" class="mt-2 grid grid-cols-3 gap-2 hidden"></div>
+                </div>
+                <hr class="border-slate-100 my-2">
+                <div class="bg-slate-50 p-3 rounded-xl border border-teal-100/60">
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="text-xs font-bold text-teal-700 uppercase">Dawa ki Details (Add Medicine)</h4>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Medicine Name</label>
+                            <input type="text" id="medName" placeholder="e.g. Panadol 400mg" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Kyun leni hai? (Medicine Purpose)</label>
+                            <input type="text" id="medPurpose" placeholder="e.g. Sar dard aur bukhar ke liye" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Dawa kab kab leni hai? (Timings)</label>
+                            <div class="grid grid-cols-2 gap-2 mt-1">
+                                <label class="flex items-center space-x-2 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="medMorning" class="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-teal-500">
+                                    <span class="pl-1">🌅 Subah (Morning)</span>
+                                </label>
+                                <label class="flex items-center space-x-2 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="medAfternoon" class="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-teal-500">
+                                    <span class="pl-1">☀️ Dopehar (Noon)</span>
+                                </label>
+                                <label class="flex items-center space-x-2 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="medEvening" class="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-teal-500">
+                                    <span class="pl-1">🌇 Shaam (Evening)</span>
+                                </label>
+                                <label class="flex items-center space-x-2 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="medNight" class="w-4 h-4 text-teal-600 border-slate-300 rounded focus:ring-teal-500">
+                                    <span class="pl-1">🌙 Raat (Night)</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Khaas Hidayat / Parheiz (Notes)</label>
+                            <input type="text" id="medNotes" placeholder="e.g. Khane ke baad leni hai" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-500">
+                        </div>
+                        <button onclick="addMedicineToList()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-lg text-xs transition-colors">
+                            ➕ Is Dawa Ko List Mein Shamil Karein
+                        </button>
+                    </div>
+                </div>
+                <div class="border border-teal-100 rounded-xl p-3 bg-teal-50/30 hidden" id="draftMedsContainer">
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="text-xs font-bold text-teal-800">Shamil ki gayi Medicines:</h4>
+                        <span class="text-[10px] text-slate-400 font-semibold" id="draftCount">0 Medicines Added</span>
+                    </div>
+                    <div id="draftMedsList" class="space-y-2"></div>
+                </div>
+                <button onclick="saveFullPrescription()" class="w-full bg-medical-600 hover:bg-medical-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-medical-500/10 active:scale-95 transition-transform">
+                    Puri Parchi Mehfooz Karein (Save Prescription)
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section id="tab-history" class="tab-content hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <h3 class="font-bold text-lg text-slate-800 mb-1">Tibb-e-Tareekh (Prescription History)</h3>
+            <p class="text-xs text-slate-500 mb-4">Doctors ki purani tamaam parchiyan, Reports aur medicines ka mukammal record yahan rahega.</p>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Patient Select Karein</label>
+                    <select id="historyFilterMember" onchange="renderHistoryList()" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs focus:outline-none">
+                        <option value="All">Tamaam Members</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Doctor Talash Karein</label>
+                    <input type="text" id="historySearchDoctor" oninput="renderHistoryList()" placeholder="Dr Name..." class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs focus:outline-none">
+                </div>
+            </div>
+            <div id="historyMainContainer" class="space-y-4"></div>
+        </div>
+    </section>
+
+    <section id="tab-settings" class="tab-content hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <h3 class="font-bold text-base text-slate-800 mb-1">Ghar Ke Afraad (Family Members)</h3>
+            <p class="text-xs text-slate-500 mb-3">Naye members ko yahan se list mein shamil karein.</p>
+            <div class="flex space-x-2 mb-4">
+                <input type="text" id="newMemberName" placeholder="e.g. Ammi, Abbu, Brother" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none">
+                <button onclick="addNewMember()" class="bg-medical-600 hover:bg-medical-700 text-white font-bold px-4 py-2 rounded-xl text-sm transition-colors">Shamil Karein</button>
+            </div>
+            <div class="space-y-2" id="membersListSettings"></div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+            <h3 class="font-bold text-base text-slate-800 mb-1">Storage Info</h3>
+            <div id="storageInfo" class="text-xs text-slate-500 space-y-1">
+                <p>Calculating...</p>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div id="appToast" class="fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-full shadow-xl z-50 transition-all duration-300 opacity-0 scale-90 pointer-events-none">Saved!</div>
+
+<nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-100 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] z-40 flex justify-around items-center max-w-md mx-auto w-full">
+    <button onclick="switchTab('today')" id="btn-tab-today" class="flex-1 py-3 flex flex-col items-center justify-center text-teal-600 transition-colors">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+        <span class="text-[10px] font-bold">Aaj Ki Dawa</span>
+    </button>
+    <button onclick="switchTab('add')" id="btn-tab-add" class="flex-1 py-3 flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <span class="text-[10px] font-bold">Nayi Parchi</span>
+    </button>
+    <button onclick="switchTab('history')" id="btn-tab-history" class="flex-1 py-3 flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <span class="text-[10px] font-bold">History</span>
+    </button>
+    <button onclick="switchTab('settings')" id="btn-tab-settings" class="flex-1 py-3 flex flex-col items-center justify-center text-slate-400 transition-colors">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+        <span class="text-[10px] font-bold">Settings</span>
+    </button>
+</nav>
+
+<script>
+// =============================================
+// IndexedDB Setup — Mobile Storage
+// =============================================
+const DB_NAME = 'MedicineTrackerDB';
+const DB_VERSION = 1;
+let db = null;
+
+function openDB() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = e => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains('appData')) {
+                database.createObjectStore('appData', { keyPath: 'key' });
+            }
+            if (!database.objectStoreNames.contains('files')) {
+                database.createObjectStore('files', { keyPath: 'id' });
+            }
+        };
+        req.onsuccess = e => { db = e.target.result; resolve(db); };
+        req.onerror = e => reject(e);
+    });
+}
+
+function dbGet(store, key) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(store, 'readonly');
+        const req = tx.objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => resolve(null);
+    });
+}
+
+function dbSet(store, key, value) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put({ key, value });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject();
+    });
+}
+
+function dbSetFile(fileObj) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put(fileObj);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject();
+    });
+}
+
+function dbGetFile(id) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+    });
+}
+
+function dbDeleteFile(id) {
+    return new Promise((resolve) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').delete(id);
+        tx.oncomplete = () => resolve();
+    });
+}
+
+function dbGetAllFileIds() {
+    return new Promise((resolve) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').getAllKeys();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+    });
+}
+
+// =============================================
+// App State
+// =============================================
+let familyMembers = [];
+let prescriptions = [];
+let dailyIntake = {};
+let tempMedicineDraft = [];
+let openDailyFolders = {};
+let openHistoryCards = {};
+let dailyActiveList = [];
+let tempAttachedFiles = []; // { name, type, fileId } — data stored in IndexedDB files store
+
+// =============================================
+// Load & Save
+// =============================================
+async function loadDataFromStorage() {
+    familyMembers = (await dbGet('appData', 'FT_members')) || [];
+    prescriptions = (await dbGet('appData', 'FT_prescriptions')) || [];
+    dailyIntake = (await dbGet('appData', 'FT_dailyIntake')) || {};
+    dailyActiveList = (await dbGet('appData', 'FT_dailyActiveList')) || null;
+}
+
+async function saveDataToStorage() {
+    await dbSet('appData', 'FT_members', familyMembers);
+    await dbSet('appData', 'FT_prescriptions', prescriptions);
+    await dbSet('appData', 'FT_dailyIntake', dailyIntake);
+    await dbSet('appData', 'FT_dailyActiveList', dailyActiveList);
+}
+
+// =============================================
+// PWA Install Prompt
+// =============================================
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const banner = document.getElementById('installBanner');
+    banner.style.display = 'flex';
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    document.getElementById('installBanner').style.display = 'none';
+});
+window.addEventListener('appinstalled', () => {
+    document.getElementById('installBanner').style.display = 'none';
+    showToast("App install ho gayi! 🎉");
+});
+
+// =============================================
+// Init
+// =============================================
+window.addEventListener('load', async () => {
+    await openDB();
+
+    document.getElementById('prescDate').valueAsDate = new Date();
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('currentDateLabel').textContent = new Date().toLocaleDateString('en-US', options);
+
+    await loadDataFromStorage();
+
+    if (familyMembers.length === 0) {
+        familyMembers = ["Ammi", "Abbu"];
+        await saveDataToStorage();
+    }
+
+    populateDropdowns();
+    renderSettingsMembers();
+    synchronizeDailyActiveList();
+    renderTodayChecklist();
+    renderHistoryList();
+    updateStorageInfo();
+
+    document.getElementById('prescFiles').addEventListener('change', handleFileSelection);
+
+    // Service Worker
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW error:', err));
+    }
+});
+
+// =============================================
+// File Handling — IndexedDB
+// =============================================
+async function handleFileSelection(e) {
+    tempAttachedFiles = [];
+    const files = e.target.files;
+    if (!files.length) return;
+
+    const previewArea = document.getElementById('filePreviewArea');
+    previewArea.innerHTML = '';
+    previewArea.classList.remove('hidden');
+
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const fileId = 'file_temp_' + Date.now() + '_' + i;
+
+        await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                const fileData = {
+                    id: fileId,
+                    name: file.name,
+                    type: file.type,
+                    data: event.target.result
+                };
+                await dbSetFile(fileData);
+                tempAttachedFiles.push({ name: file.name, type: file.type, fileId: fileId });
+
+                // Preview thumbnail
+                if (file.type.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.src = event.target.result;
+                    img.className = 'w-full h-16 object-cover rounded-lg border border-slate-200 cursor-pointer';
+                    img.onclick = () => openLightbox(event.target.result, file.name);
+                    previewArea.appendChild(img);
+                } else {
+                    const pdfDiv = document.createElement('div');
+                    pdfDiv.className = 'flex flex-col items-center justify-center h-16 bg-slate-100 rounded-lg border border-slate-200';
+                    pdfDiv.innerHTML = `<span class="text-2xl">📄</span><span class="text-[9px] text-slate-500 font-bold truncate w-full text-center px-1">${file.name}</span>`;
+                    previewArea.appendChild(pdfDiv);
+                }
+                resolve();
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+    showToast(`${files.length} file(s) ready!`);
+}
+
+// =============================================
+// Lightbox
+// =============================================
+function openLightbox(src, name) {
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightboxName').textContent = name || '';
+    document.getElementById('lightbox').classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('active');
+    document.body.style.overflow = '';
+}
+
+// =============================================
+// Storage Info
+// =============================================
+async function updateStorageInfo() {
+    const infoDiv = document.getElementById('storageInfo');
+    try {
+        if ('storage' in navigator && 'estimate' in navigator.storage) {
+            const { usage, quota } = await navigator.storage.estimate();
+            const usedMB = (usage / 1024 / 1024).toFixed(2);
+            const totalMB = (quota / 1024 / 1024).toFixed(0);
+            infoDiv.innerHTML = `
+                <p class="font-bold text-slate-700">📦 IndexedDB Storage (Mobile)</p>
+                <p>Istemal: <span class="font-bold text-teal-600">${usedMB} MB</span></p>
+                <p>Maujooda Jagah: <span class="font-bold text-teal-600">${totalMB} MB tak</span></p>
+                <p class="text-[10px] text-slate-400 mt-1">Sab data apke mobile mein mehfooz hai.</p>
+            `;
+        } else {
+            infoDiv.innerHTML = `<p>Data apke mobile ke browser mein safe hai.</p>`;
+        }
+    } catch(e) {
+        infoDiv.innerHTML = `<p>Storage info unavailable.</p>`;
+    }
+}
+
+// =============================================
+// Toast
+// =============================================
+function showToast(message) {
+    const toast = document.getElementById('appToast');
+    toast.textContent = message;
+    toast.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+    toast.classList.add('opacity-100', 'scale-100');
+    setTimeout(() => {
+        toast.classList.remove('opacity-100', 'scale-100');
+        toast.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+    }, 2500);
+}
+
+// =============================================
+// Tab Switching
+// =============================================
+function switchTab(tabId) {
+    document.querySelectorAll('.tab-content').forEach(el => {
+        el.classList.add('hidden');
+        el.classList.remove('block');
+    });
+    const target = document.getElementById(`tab-${tabId}`);
+    if (target) { target.classList.remove('hidden'); target.classList.add('block'); }
+
+    ['today','add','history','settings'].forEach(btn => {
+        const btnEl = document.getElementById(`btn-tab-${btn}`);
+        btnEl.classList.toggle('text-medical-600', btn === tabId);
+        btnEl.classList.toggle('text-slate-400', btn !== tabId);
+    });
+
+    if (tabId === 'today') renderTodayChecklist();
+    else if (tabId === 'history') renderHistoryList();
+    else if (tabId === 'settings') { renderSettingsMembers(); updateStorageInfo(); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// =============================================
+// Family Members
+// =============================================
+async function addNewMember() {
+    const input = document.getElementById('newMemberName');
+    const name = input.value.trim();
+    if (!name) { showToast("Name khali nahi ho sakta!"); return; }
+    if (familyMembers.includes(name)) { showToast("Yeh naam pehle se maujood hai!"); return; }
+    familyMembers.push(name);
+    await saveDataToStorage();
+    input.value = '';
+    showToast(`${name} ko list mein shamil kar liya gya!`);
+    renderSettingsMembers();
+    populateDropdowns();
+}
+
+async function removeMember(name) {
+    const card = document.getElementById(`memberRow-${name}`);
+    if (card) {
+        if (!card.dataset.confirming) {
+            card.dataset.confirming = "true";
+            const btn = card.querySelector('.del-btn');
+            btn.textContent = "Sure?";
+            btn.classList.replace('bg-red-500', 'bg-red-700');
+            return;
+        }
+    }
+    familyMembers = familyMembers.filter(m => m !== name);
+    prescriptions = prescriptions.filter(p => p.memberName !== name);
+    if (dailyActiveList) dailyActiveList = dailyActiveList.filter(d => d.memberName !== name);
+    await saveDataToStorage();
+    showToast(`${name} ka record remove ho gya!`);
+    renderSettingsMembers();
+    populateDropdowns();
+}
+
+function renderSettingsMembers() {
+    const container = document.getElementById('membersListSettings');
+    container.innerHTML = '';
+    if (familyMembers.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Koi member shamil nahi hai.</p>`;
+        return;
+    }
+    familyMembers.forEach(member => {
+        const div = document.createElement('div');
+        div.id = `memberRow-${member}`;
+        div.className = "flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-100";
+        div.innerHTML = `
+            <div class="flex items-center space-x-2">
+                <span class="w-2.5 h-2.5 bg-teal-500 rounded-full"></span>
+                <span class="text-sm font-bold text-slate-700">${member}</span>
+            </div>
+            <button onclick="removeMember('${member}')" class="del-btn bg-red-500 hover:bg-red-600 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition-colors">Delete</button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function populateDropdowns() {
+    const prescMemberSelect = document.getElementById('prescMember');
+    const historyFilterMemberSelect = document.getElementById('historyFilterMember');
+    prescMemberSelect.innerHTML = '';
+    historyFilterMemberSelect.innerHTML = '<option value="All">Tamaam Members</option>';
+    familyMembers.forEach(member => {
+        const opt1 = document.createElement('option');
+        opt1.value = member; opt1.textContent = member;
+        prescMemberSelect.appendChild(opt1);
+        const opt2 = document.createElement('option');
+        opt2.value = member; opt2.textContent = member;
+        historyFilterMemberSelect.appendChild(opt2);
+    });
+}
+
+// =============================================
+// Medicine Draft
+// =============================================
+function addMedicineToList() {
+    const name = document.getElementById('medName').value.trim();
+    const purpose = document.getElementById('medPurpose').value.trim();
+    const morning = document.getElementById('medMorning').checked;
+    const afternoon = document.getElementById('medAfternoon').checked;
+    const evening = document.getElementById('medEvening').checked;
+    const night = document.getElementById('medNight').checked;
+    const notes = document.getElementById('medNotes').value.trim();
+
+    if (!name) { showToast("Medicine ka naam likhna lazmi hai!"); return; }
+    if (!morning && !afternoon && !evening && !night) { showToast("Kam az kam ek timing ko select karein!"); return; }
+
+    tempMedicineDraft.push({ name, purpose: purpose || "General Use", morning, afternoon, evening, night, notes });
+
+    ['medName','medPurpose','medNotes'].forEach(id => document.getElementById(id).value = '');
+    ['medMorning','medAfternoon','medEvening','medNight'].forEach(id => document.getElementById(id).checked = false);
+
+    renderDraftMeds();
+    showToast("Dawai list mein shamil ho gayi!");
+}
+
+function removeDraftMed(index) {
+    tempMedicineDraft.splice(index, 1);
+    renderDraftMeds();
+}
+
+function renderDraftMeds() {
+    const container = document.getElementById('draftMedsContainer');
+    const list = document.getElementById('draftMedsList');
+    const countLabel = document.getElementById('draftCount');
+    list.innerHTML = '';
+    if (tempMedicineDraft.length === 0) { container.classList.add('hidden'); return; }
+    container.classList.remove('hidden');
+    countLabel.textContent = `${tempMedicineDraft.length} Medicine(s) Added`;
+    tempMedicineDraft.forEach((med, index) => {
+        let times = [];
+        if (med.morning) times.push('🌅 Subah');
+        if (med.afternoon) times.push('☀️ Dopehar');
+        if (med.evening) times.push('🌇 Shaam');
+        if (med.night) times.push('🌙 Raat');
+        const div = document.createElement('div');
+        div.className = "flex justify-between items-start text-xs bg-white border border-teal-100 p-3 rounded-xl shadow-sm";
+        div.innerHTML = `
+            <div class="space-y-1 flex-1 pr-2">
+                <div class="flex items-center space-x-2">
+                    <span class="inline-block bg-teal-100 text-teal-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded">#${index+1}</span>
+                    <strong class="text-slate-800 text-sm">${med.name}</strong>
+                </div>
+                <p class="text-[11px] text-teal-700 bg-teal-50/40 px-2 py-1 rounded"><strong>Purpose:</strong> ${med.purpose}</p>
+                <div class="text-slate-500 font-bold text-[10px]">⏱️ Timings: ${times.join(', ')}</div>
+                ${med.notes ? `<div class="italic text-slate-500 text-[10px] bg-slate-50 p-1.5 rounded">Hidayat: ${med.notes}</div>` : ''}
+            </div>
+            <button onclick="removeDraftMed(${index})" class="text-red-500 hover:text-red-700 font-extrabold p-2 text-sm">✕</button>
+        `;
+        list.appendChild(div);
+    });
+}
+
+// =============================================
+// Save Prescription
+// =============================================
+async function saveFullPrescription() {
+    const member = document.getElementById('prescMember').value;
+    const doctor = document.getElementById('prescDoctor').value.trim() || "Unknown Doctor";
+    const date = document.getElementById('prescDate').value;
+    const illness = document.getElementById('prescIllness').value.trim() || "General Checkup";
+
+    if (!member) { showToast("Please select a Family Member first!"); return; }
+    if (tempMedicineDraft.length === 0) { showToast("Save karne se pehle kam az kam ek Medicine add karein!"); return; }
+
+    // Rename temp file IDs to permanent prescription-linked IDs
+    const prescId = 'id_' + Date.now();
+    const permanentFiles = [];
+    for (let i = 0; i < tempAttachedFiles.length; i++) {
+        const tf = tempAttachedFiles[i];
+        const permId = `file_${prescId}_${i}`;
+        // Get temp file data
+        const tempData = await dbGetFile(tf.fileId);
+        if (tempData) {
+            await dbSetFile({ id: permId, name: tf.name, type: tf.type, data: tempData.data });
+            await dbDeleteFile(tf.fileId);
+        }
+        permanentFiles.push({ name: tf.name, type: tf.type, fileId: permId });
+    }
+
+    const newPrescription = {
+        id: prescId,
+        memberName: member,
+        doctorName: doctor,
+        date: date,
+        illness: illness,
+        medicines: [...tempMedicineDraft],
+        files: permanentFiles
+    };
+
+    prescriptions.push(newPrescription);
+    pushPrescriptionToDailyActiveList(newPrescription);
+    await saveDataToStorage();
+
+    tempMedicineDraft = [];
+    tempAttachedFiles = [];
+    document.getElementById('prescDoctor').value = '';
+    document.getElementById('prescIllness').value = '';
+    document.getElementById('prescFiles').value = '';
+    document.getElementById('filePreviewArea').innerHTML = '';
+    document.getElementById('filePreviewArea').classList.add('hidden');
+    renderDraftMeds();
+
+    showToast("Prescription record save ho gaya! ✅");
+    openDailyFolders[member] = true;
+    switchTab('today');
+}
+
+// =============================================
+// Daily Active List
+// =============================================
+function synchronizeDailyActiveList() {
+    if (dailyActiveList === null) {
+        dailyActiveList = [];
+        prescriptions.forEach(p => {
+            p.medicines.forEach((med, idx) => {
+                dailyActiveList.push({
+                    id: `med_${p.id}_${idx}`, prescId: p.id,
+                    memberName: p.memberName, doctorName: p.doctorName,
+                    illness: p.illness, medName: med.name, purpose: med.purpose,
+                    notes: med.notes, morning: med.morning, afternoon: med.afternoon,
+                    evening: med.evening, night: med.night, medIdx: idx
+                });
+            });
+        });
+        saveDataToStorage();
+    }
+}
+
+function pushPrescriptionToDailyActiveList(newPresc) {
+    if (!dailyActiveList) dailyActiveList = [];
+    newPresc.medicines.forEach((med, idx) => {
+        dailyActiveList.push({
+            id: `med_${newPresc.id}_${idx}`, prescId: newPresc.id,
+            memberName: newPresc.memberName, doctorName: newPresc.doctorName,
+            illness: newPresc.illness, medName: med.name, purpose: med.purpose,
+            notes: med.notes, morning: med.morning, afternoon: med.afternoon,
+            evening: med.evening, night: med.night, medIdx: idx
+        });
+    });
+    saveDataToStorage();
+}
+
+function getTodayDateKey() {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+}
+
+function toggleDailyFolder(memberName) {
+    const bodyEl = document.getElementById(`daily-folder-body-${memberName}`);
+    const arrowEl = document.getElementById(`daily-folder-arrow-${memberName}`);
+    if (!bodyEl || !arrowEl) return;
+    if (openDailyFolders[memberName]) {
+        bodyEl.classList.add('hidden');
+        arrowEl.textContent = "▼";
+        openDailyFolders[memberName] = false;
+    } else {
+        bodyEl.classList.remove('hidden');
+        arrowEl.textContent = "▲";
+        openDailyFolders[memberName] = true;
+    }
+}
+
+async function removeMedFromDailyChecklist(dailyMedId, medName, memberName) {
+    if (!confirm(`Kya aap "${medName}" ko ${memberName} ki daily checklist se khatam karna chahte hain?\n(Note: Yeh History me mehfooz rahegi!)`)) return;
+    dailyActiveList = dailyActiveList.filter(item => item.id !== dailyMedId);
+    await saveDataToStorage();
+    showToast("Daily list se delete ho gayi!");
+    renderTodayChecklist();
+}
+
+function renderTodayChecklist() {
+    const container = document.getElementById('checklistContainer');
+    container.innerHTML = '';
+    synchronizeDailyActiveList();
+    if (!dailyActiveList || dailyActiveList.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-8">
+                <p class="text-sm text-slate-400 font-bold">Aaj ke liye koi dawa set nahi hai!</p>
+                <p class="text-xs text-slate-400 mt-1">Pehle "Nayi Parchi" tab mein ja kar record darj karein.</p>
+                <button onclick="switchTab('add')" class="mt-4 inline-block bg-teal-600 text-white text-xs px-4 py-2 rounded-xl font-bold shadow-md">Nayi Parchi Darj Karein</button>
+            </div>`;
+        return;
+    }
+
+    let groupedByMember = {};
+    familyMembers.forEach(member => { groupedByMember[member] = []; });
+    dailyActiveList.forEach(item => {
+        if (!groupedByMember[item.memberName]) groupedByMember[item.memberName] = [];
+        groupedByMember[item.memberName].push(item);
+    });
+
+    const todayKey = getTodayDateKey();
+    if (!dailyIntake[todayKey]) dailyIntake[todayKey] = {};
+
+    familyMembers.forEach(member => {
+        const meds = groupedByMember[member] || [];
+        if (meds.length === 0) return;
+
+        const isFolderOpen = openDailyFolders[member] !== false;
+        if (openDailyFolders[member] === undefined) openDailyFolders[member] = true;
+
+        const folderDiv = document.createElement('div');
+        folderDiv.className = "bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm mb-3";
+
+        let checklistMarkup = '';
+        meds.forEach(med => {
+            const timingSlots = [];
+            if (med.morning) timingSlots.push({ key: 'morning', label: '🌅 Subah (Morning)' });
+            if (med.afternoon) timingSlots.push({ key: 'afternoon', label: '☀️ Dopehar (Noon)' });
+            if (med.evening) timingSlots.push({ key: 'evening', label: '🌇 Shaam (Evening)' });
+            if (med.night) timingSlots.push({ key: 'night', label: '🌙 Raat (Night)' });
+
+            let doseCheckboxesHtml = '';
+            timingSlots.forEach(slot => {
+                const uniqueIntakeKey = `${med.id}_${slot.key}`;
+                const isTaken = dailyIntake[todayKey]?.[uniqueIntakeKey] || false;
+                doseCheckboxesHtml += `
+                    <div class="flex items-center justify-between p-2.5 rounded-lg border transition-all ${isTaken ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50/70 border-slate-200/50'}">
+                        <span class="text-xs font-semibold ${isTaken ? 'text-emerald-800' : 'text-slate-600'}">${slot.label}</span>
+                        <button onclick="toggleIntakeCheck('${todayKey}', '${uniqueIntakeKey}', ${isTaken})"
+                                class="w-8 h-8 flex items-center justify-center rounded-lg border-2 transition-transform active:scale-95 ${isTaken ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-transparent'}">
+                            <svg class="w-4 h-4 stroke-current" fill="none" viewBox="0 0 24 24" stroke-width="3">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </button>
+                    </div>`;
+            });
+
+            checklistMarkup += `
+                <div class="p-3 bg-slate-50/40 rounded-xl border border-slate-100 space-y-2 relative">
+                    <button onclick="removeMedFromDailyChecklist('${med.id}', '${med.medName}', '${med.memberName}')"
+                            class="absolute top-2.5 right-2.5 text-xs text-red-400 hover:text-red-600 font-bold bg-white/80 border border-slate-200 px-2 py-1 rounded-lg shadow-sm active:scale-95 transition-all">✕ Finish</button>
+                    <div class="pr-16">
+                        <h4 class="font-extrabold text-sm text-slate-800">${med.medName}</h4>
+                        <span class="text-[10px] text-teal-800 bg-teal-50 px-2 py-0.5 rounded inline-block font-semibold mt-1">🎯 Maqsad: ${med.purpose}</span>
+                        <div class="text-[9px] text-slate-400">Doctor: ${med.doctorName} | Diagnosed: ${med.illness}</div>
+                        ${med.notes ? `<p class="text-[10px] text-teal-700 italic bg-teal-50/30 p-1.5 rounded mt-1">Hidayat: ${med.notes}</p>` : ''}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">${doseCheckboxesHtml}</div>
+                </div>`;
+        });
+
+        folderDiv.innerHTML = `
+            <div onclick="toggleDailyFolder('${member}')" class="p-4 bg-teal-50/40 hover:bg-teal-50 active:bg-teal-100/60 transition-colors cursor-pointer flex justify-between items-center border-b border-slate-100">
+                <div class="flex items-center space-x-2">
+                    <span class="w-3 h-3 bg-teal-500 rounded-full"></span>
+                    <span class="text-base font-black text-slate-800">${member} ki Medicines</span>
+                    <span class="text-xs bg-teal-600 text-white font-bold px-2 py-0.5 rounded-full">${meds.length}</span>
+                </div>
+                <span id="daily-folder-arrow-${member}" class="text-xs font-black text-slate-400 bg-slate-200/50 p-1 rounded-full w-7 h-7 flex items-center justify-center">${isFolderOpen ? '▲' : '▼'}</span>
+            </div>
+            <div id="daily-folder-body-${member}" class="${isFolderOpen ? '' : 'hidden'} p-3.5 space-y-3 bg-white">${checklistMarkup}</div>
+        `;
+        container.appendChild(folderDiv);
+    });
+}
+
+async function toggleIntakeCheck(dateKey, key, currentStatus) {
+    if (!dailyIntake[dateKey]) dailyIntake[dateKey] = {};
+    dailyIntake[dateKey][key] = !currentStatus;
+    await saveDataToStorage();
+    showToast(!currentStatus ? "Dawai tick ho gayi! ✅" : "Tick khatam kar diya gaya!");
+    renderTodayChecklist();
+}
+
+// =============================================
+// History
+// =============================================
+function toggleHistoryCard(prescId) {
+    const cardDetails = document.getElementById(`details-${prescId}`);
+    const arrowIcon = document.getElementById(`arrow-${prescId}`);
+    if (!cardDetails || !arrowIcon) return;
+    if (openHistoryCards[prescId]) {
+        cardDetails.classList.add('hidden');
+        arrowIcon.textContent = "▼";
+        openHistoryCards[prescId] = false;
+    } else {
+        cardDetails.classList.remove('hidden');
+        arrowIcon.textContent = "▲";
+        openHistoryCards[prescId] = true;
+    }
+}
+
+async function renderHistoryList() {
+    const container = document.getElementById('historyMainContainer');
+    container.innerHTML = '';
+
+    const filterMember = document.getElementById('historyFilterMember').value;
+    const searchDoctor = document.getElementById('historySearchDoctor').value.toLowerCase().trim();
+
+    let filteredPrescriptions = prescriptions.filter(p => {
+        const matchesMember = (filterMember === "All" || p.memberName === filterMember);
+        const matchesDoctor = p.doctorName.toLowerCase().includes(searchDoctor);
+        return matchesMember && matchesDoctor;
+    });
+
+    filteredPrescriptions.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    if (filteredPrescriptions.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-8 text-slate-400">
+                <p class="text-xs font-semibold">Koi record match nahi karta!</p>
+            </div>`;
+        return;
+    }
+
+    for (const presc of filteredPrescriptions) {
+        const isCardOpen = openHistoryCards[presc.id] || false;
+        const div = document.createElement('div');
+        div.className = "bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm transition-all";
+
+        let medsHtml = '';
+        presc.medicines.forEach((m, idx) => {
+            let times = [];
+            if (m.morning) times.push('🌅 Subah');
+            if (m.afternoon) times.push('☀️ Dopehar');
+            if (m.evening) times.push('🌇 Shaam');
+            if (m.night) times.push('🌙 Raat');
+            medsHtml += `
+                <div class="py-3 border-b border-dashed border-slate-200/80 last:border-b-0 space-y-1">
+                    <div class="flex justify-between items-center">
+                        <span class="font-extrabold text-slate-800 text-sm">${idx+1}. ${m.name}</span>
+                        <span class="text-[9px] bg-slate-100 border px-1.5 py-0.5 rounded text-slate-600 font-bold">${times.join(', ')}</span>
+                    </div>
+                    <p class="text-[11px] text-teal-800 bg-teal-50/40 px-2 py-1 rounded-lg">🎯 Maqsad: ${m.purpose || 'Not Specified'}</p>
+                    ${m.notes ? `<p class="text-[10px] text-slate-500 italic px-1">Hidayat: ${m.notes}</p>` : ''}
+                </div>`;
+        });
+
+        // Load files from IndexedDB and render
+        let filesHtml = '';
+        if (presc.files && presc.files.length > 0) {
+            filesHtml += `
+                <div class="mt-3 pt-3 border-t border-slate-100">
+                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider block mb-2">Attached Reports & Photos:</span>
+                    <div class="grid grid-cols-2 gap-2" id="files-${presc.id}">
+                        <div class="col-span-2 text-xs text-slate-400 text-center py-2">Loading files...</div>
+                    </div>
+                </div>`;
+        }
+
+        div.innerHTML = `
+            <div onclick="toggleHistoryCard('${presc.id}')" class="p-4 bg-slate-50/50 hover:bg-slate-100/50 active:bg-slate-100 transition-colors cursor-pointer flex justify-between items-center">
+                <div class="space-y-1">
+                    <div class="flex items-center space-x-2 flex-wrap">
+                        <span class="text-xs bg-teal-600 text-white font-extrabold px-2.5 py-0.5 rounded-lg">${presc.memberName}</span>
+                        <span class="text-[10px] text-slate-400 font-bold">${presc.date}</span>
+                    </div>
+                    <h4 class="font-extrabold text-sm text-slate-800">Doctor: ${presc.doctorName}</h4>
+                    <p class="text-[11px] text-slate-500">Bimari: <span class="font-bold text-slate-700">${presc.illness}</span></p>
+                </div>
+                <div class="flex items-center space-x-2 pl-2">
+                    <span id="arrow-${presc.id}" class="text-xs font-black text-slate-400 bg-slate-200/70 p-1.5 rounded-full w-7 h-7 flex items-center justify-center transition-transform">${isCardOpen ? '▲' : '▼'}</span>
+                </div>
+            </div>
+            <div id="details-${presc.id}" class="${isCardOpen ? '' : 'hidden'} bg-white border-t border-slate-100 p-4 space-y-3">
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs text-slate-400 font-bold uppercase tracking-wider">Medicines Record:</span>
+                        <button onclick="event.stopPropagation(); deletePrescription('${presc.id}')" class="text-red-500 hover:text-red-700 text-xs font-bold bg-red-50 hover:bg-red-100 px-2.5 py-1 rounded-lg transition-colors">✕ Delete Record</button>
+                    </div>
+                    <div class="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100">${medsHtml}</div>
+                    ${filesHtml}
+                </div>
+            </div>
+        `;
+        container.appendChild(div);
+
+        // Load actual file data from IndexedDB async
+        if (presc.files && presc.files.length > 0) {
+            loadFilesForPrescription(presc.id, presc.files);
+        }
+    }
+}
+
+async function loadFilesForPrescription(prescId, files) {
+    const grid = document.getElementById(`files-${prescId}`);
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    for (const f of files) {
+        const fileData = await dbGetFile(f.fileId);
+        if (!fileData) {
+            const missing = document.createElement('div');
+            missing.className = "border border-slate-200 rounded-xl p-2 bg-slate-50 text-center";
+            missing.innerHTML = `<span class="text-[10px] text-slate-400">File not found: ${f.name}</span>`;
+            grid.appendChild(missing);
+            continue;
+        }
+
+        if (f.type.startsWith('image/')) {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = "border border-slate-200 rounded-xl p-1.5 bg-slate-50/50 flex flex-col items-center cursor-pointer active:scale-95 transition-transform";
+            itemDiv.onclick = () => openLightbox(fileData.data, f.name);
+            itemDiv.innerHTML = `
+                <img src="${fileData.data}" class="max-h-28 object-contain rounded-lg mb-1 w-full bg-white shadow-sm">
+                <span class="text-[10px] text-teal-600 font-bold truncate w-full text-center px-1">🔍 ${f.name}</span>
+            `;
+            grid.appendChild(itemDiv);
+        } else {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = "border border-slate-200 rounded-xl p-2 bg-slate-50/50 flex items-center space-x-2";
+            const dlUrl = fileData.data;
+            itemDiv.innerHTML = `
+                <span class="text-xl">📄</span>
+                <div class="overflow-hidden flex-1">
+                    <a href="${dlUrl}" download="${f.name}" class="text-xs text-teal-600 font-bold hover:underline truncate block">${f.name}</a>
+                    <span class="text-[9px] text-slate-400 block">PDF Report — tap to download</span>
+                </div>
+            `;
+            grid.appendChild(itemDiv);
+        }
+    }
+}
+
+// =============================================
+// Delete Prescription
+// =============================================
+async function deletePrescription(id) {
+    if (!confirm("Kya aap waqiyee is prescription ko History se hamesha ke liye delete karna chahte hain?")) return;
+
+    // Delete associated files from IndexedDB
+    const presc = prescriptions.find(p => p.id === id);
+    if (presc && presc.files) {
+        for (const f of presc.files) {
+            await dbDeleteFile(f.fileId);
+        }
+    }
+
+    prescriptions = prescriptions.filter(p => p.id !== id);
+    if (dailyActiveList) dailyActiveList = dailyActiveList.filter(d => d.prescId !== id);
+    await saveDataToStorage();
+    showToast("Prescription record delete ho gaya.");
+    renderHistoryList();
+    renderTodayChecklist();
+}
+</script>
+</body>
+</html>
